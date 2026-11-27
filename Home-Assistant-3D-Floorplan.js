@@ -232,6 +232,9 @@ class HomeAssistant3DFloorplan extends HTMLElement {
     const modelHeightMobile = String(this._config.model_height_mobile || "").trim();
     if (modelHeightMobile) this.style.setProperty("--hafp-model-height-mobile", modelHeightMobile);
     else this.style.removeProperty("--hafp-model-height-mobile");
+    // Transparent background: drop the card's own background too, not just the 3D canvas.
+    const backgroundMode = String(this._config.model_background_mode || this._config.model_background || "").trim().toLowerCase();
+    this.toggleAttribute("transparent-background", backgroundMode === "transparent");
     // Sections view with "fit height to content" (rows: auto): size by Model Height instead of grid rows.
     this.toggleAttribute("auto-height", this._config.grid_options?.rows === "auto");
     const navigationKey = this._requestedNavigationKey();
@@ -10437,6 +10440,12 @@ class HomeAssistant3DFloorplan extends HTMLElement {
           overflow: hidden;
         }
 
+        :host([transparent-background]) ha-card {
+          background: transparent;
+          border-color: transparent;
+          box-shadow: none;
+        }
+
         :host([layout="grid"]) .panel {
           height: 100%;
         }
@@ -14416,9 +14425,19 @@ class HomeAssistant3DFloorplanEditor extends HTMLElement {
         label: item.textContent.trim(),
       }));
       if (element.hasAttribute("value")) element.value = element.getAttribute("value") || "";
+      // ha-select can fire `selected` while it initialises (e.g. with an empty
+      // value before its options are ready). Only treat it as a change after the
+      // user actually touched the select, or the saved value gets wiped.
+      let userInteracted = false;
+      ["pointerdown", "keydown", "click"].forEach((type) => element.addEventListener(type, () => {
+        userInteracted = true;
+      }, true));
       element.addEventListener("selected", (event) => {
         if (!event.detail || !("value" in event.detail)) return;
-        element.value = event.detail.value ?? "";
+        const nextValue = event.detail.value ?? "";
+        if (!userInteracted || nextValue === (element.getAttribute("value") || "")) return;
+        element.value = nextValue;
+        element.setAttribute("value", nextValue);
         element.dispatchEvent(new Event("change"));
       });
     });
