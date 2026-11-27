@@ -194,6 +194,7 @@ class HomeAssistant3DFloorplan extends HTMLElement {
       model_background: "",
       model_background_mode: "",
       model_height: "",
+      model_height_mobile: "",
       ambient_darkness: {
         entity: "sun.sun",
         day_opacity: 0.5,
@@ -228,6 +229,9 @@ class HomeAssistant3DFloorplan extends HTMLElement {
     const modelHeight = String(this._config.model_height || "").trim();
     if (modelHeight) this.style.setProperty("--hafp-model-height", modelHeight);
     else this.style.removeProperty("--hafp-model-height");
+    const modelHeightMobile = String(this._config.model_height_mobile || "").trim();
+    if (modelHeightMobile) this.style.setProperty("--hafp-model-height-mobile", modelHeightMobile);
+    else this.style.removeProperty("--hafp-model-height-mobile");
     // Sections view with "fit height to content" (rows: auto): size by Model Height instead of grid rows.
     this.toggleAttribute("auto-height", this._config.grid_options?.rows === "auto");
     const navigationKey = this._requestedNavigationKey();
@@ -10402,6 +10406,13 @@ class HomeAssistant3DFloorplan extends HTMLElement {
           --dmp-bad: #d43636;
           --dmp-border: var(--divider-color, rgba(127, 127, 127, 0.24));
           --dmp-muted: var(--secondary-text-color, #667085);
+          --hafp-height: var(--hafp-model-height, clamp(520px, 82vh, 1100px));
+        }
+
+        @media (max-width: 600px) {
+          :host {
+            --hafp-height: var(--hafp-model-height-mobile, var(--hafp-model-height, clamp(520px, 82vh, 1100px)));
+          }
         }
 
         .panel {
@@ -10466,12 +10477,12 @@ class HomeAssistant3DFloorplan extends HTMLElement {
 
         :host([layout="grid"][auto-height]) .model-viewer {
           flex: none;
-          height: var(--hafp-model-height, clamp(520px, 82vh, 1100px));
+          height: var(--hafp-height);
         }
 
         :host([layout="grid"][auto-height]) .map {
           flex: none;
-          max-height: var(--hafp-model-height, clamp(520px, 82vh, 1100px));
+          max-height: var(--hafp-height);
         }
 
         aside {
@@ -12445,7 +12456,7 @@ class HomeAssistant3DFloorplan extends HTMLElement {
         .map {
           position: relative;
           width: 100%;
-          max-height: var(--hafp-model-height, clamp(520px, 82vh, 1100px));
+          max-height: var(--hafp-height);
           overflow: auto;
           border: 1px solid var(--dmp-border);
           border-radius: 8px;
@@ -12467,7 +12478,7 @@ class HomeAssistant3DFloorplan extends HTMLElement {
         .model-viewer {
           position: relative;
           width: 100%;
-          height: var(--hafp-model-height, clamp(520px, 82vh, 1100px));
+          height: var(--hafp-height);
           overflow: hidden;
           border-radius: var(--ha-card-border-radius, 12px);
           background: #111827;
@@ -13952,8 +13963,9 @@ class HomeAssistant3DFloorplanEditor extends HTMLElement {
             ${this._textInput("model_background", "Model Background", "#111827")}
             ${this._selectInput("model_background_mode", "Model Background Mode", [["", "Use background color"], ["transparent", "Transparent"]])}
             ${this._textInput("model_height", "Model Height", "clamp(520px, 82vh, 1100px)")}
+            ${this._textInput("model_height_mobile", "Model Height (mobile)", "calc(100dvh - 300px)")}
           </div>
-          <div class="editor-help">Model Height accepts any CSS height (e.g. 700px, 80vh). In a sections view the grid height from the Layout tab is used instead, unless "fit height to content" is on there; then Model Height applies (e.g. calc(100vh - 180px) to fill the screen).</div>
+          <div class="editor-help">Model Height accepts any CSS height (e.g. 700px, 80vh). In a sections view the grid height from the Layout tab is used instead, unless "fit height to content" is on there; then Model Height applies (e.g. calc(100vh - 180px) to fill the screen). Model Height (mobile) overrides it on screens up to 600px wide, where the navigation card usually sits above the floorplan.</div>
         </section>
 
         <section>
@@ -14706,6 +14718,7 @@ class HomeAssistant3DFloorplanEditor extends HTMLElement {
       "coordinate_map",
       "model_background_mode",
       "model_height",
+      "model_height_mobile",
       "model_performance_profile",
       "performance_profile",
       "model_antialias",

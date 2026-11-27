@@ -217,6 +217,15 @@ For a different navigation on phones, add two navigation cards and give each a
 **Screen** visibility condition in the card's Visibility tab: the dropdown card for
 mobile widths, the button card for wider screens.
 
+On phones the navigation card usually sits above the floorplan, so the same
+height as on desktop runs off the screen. Set **Model Height (mobile)** to override
+**Model Height** on screens up to 600px wide:
+
+```yaml
+model_height: calc(100vh - 180px)
+model_height_mobile: calc(100dvh - 300px)
+```
+
 ```yaml
 type: custom:home-assistant-3d-floorplan-nav
 style: dropdown
