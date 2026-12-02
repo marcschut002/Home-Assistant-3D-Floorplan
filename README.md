@@ -751,6 +751,14 @@ it, a stairs icon). In the card editor, open a floor under **Floors** and fill i
 **Icon**. The arrow buttons next to each floor change the order; its markers, areas
 and views move with it.
 
+Once the first floor is on screen, the card loads the other floors' models in the
+background, so switching floors is quick. A model is loaded once per page, also when
+several cards or dashboards use it. On devices with little memory, turn this off:
+
+```yaml
+preload_floor_models: false
+```
+
 ## Offline / Three.js Setup
 
 ### What is and isn't local by default

@@ -32,6 +32,11 @@ const DEFAULT_THREE_BUNDLE_URLS = [
 
 // Edit-only layer filter: markers that belong to no layer.
 const NO_LAYER = "__none__";
+
+// Parsed 3D models by URL, shared by every card on the page. Each viewer gets its own copy
+// (see _cloneModelTemplate), so switching floors or re-opening a dashboard reuses the
+// parsed model instead of downloading and parsing it again.
+const MODEL_TEMPLATE_CACHE = new Map();
 // group_by_area layers add up power readings; other units are not summed.
 const POWER_UNIT_FACTORS = { mW: 0.001, W: 1, kW: 1000, MW: 1000000 };
 // Room colour bands for group_by_area layers: below the first threshold, then between each pair, then above the last.
@@ -206,6 +211,7 @@ class HomeAssistant3DFloorplan extends HTMLElement {
       model_performance_profile: "quality",
       model_antialias: null,
       model_pixel_ratio: 0,
+      preload_floor_models: true,
       gltf_loader_url: "https://esm.sh/three@0.165.0/examples/jsm/loaders/GLTFLoader.js",
       gltf_loader_urls: ["https://esm.sh/three@0.165.0/examples/jsm/loaders/GLTFLoader.js", "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js"],
       obj_loader_url: "https://esm.sh/three@0.165.0/examples/jsm/loaders/OBJLoader.js",
@@ -7379,6 +7385,7 @@ class HomeAssistant3DFloorplan extends HTMLElement {
       this._applyZoneDrawingState();
       this._refresh3DZoneOverlay();
       animate();
+      this._scheduleFloorModelPreload(modelUrl);
       if (this._pendingMarkerFocus) {
         const pendingFocus = this._pendingMarkerFocus;
         this._pendingMarkerFocus = null;
@@ -7399,7 +7406,23 @@ class HomeAssistant3DFloorplan extends HTMLElement {
     }
   }
 
-  _loadModelObject(modelUrl, modules) {
+  async _loadModelObject(modelUrl, modules) {
+    const template = await this._loadModelTemplate(modelUrl, modules);
+    return template ? this._cloneModelTemplate(template) : template;
+  }
+
+  _loadModelTemplate(modelUrl, modules) {
+    const cached = MODEL_TEMPLATE_CACHE.get(modelUrl);
+    if (cached) return cached;
+    const promise = this._parseModelFile(modelUrl, modules).catch((error) => {
+      MODEL_TEMPLATE_CACHE.delete(modelUrl);
+      throw error;
+    });
+    MODEL_TEMPLATE_CACHE.set(modelUrl, promise);
+    return promise;
+  }
+
+  _parseModelFile(modelUrl, modules) {
     const { GLTFLoader, OBJLoader } = modules;
     const cleanUrl = String(modelUrl).split("?")[0].toLowerCase();
     if (cleanUrl.endsWith(".obj")) {
@@ -7416,6 +7439,51 @@ class HomeAssistant3DFloorplan extends HTMLElement {
         reject
       );
     });
+  }
+
+  // The viewer changes geometry (animation pivots) and materials (interactive styles) and
+  // disposes them when it closes, so it works on its own geometries and materials. Textures
+  // stay shared: they are not changed, and a disposed texture is uploaded again when used.
+  _cloneModelTemplate(template) {
+    const clone = template.clone(true);
+    const materialCopies = new Map();
+    const copyMaterial = (material) => {
+      if (!material) return material;
+      if (!materialCopies.has(material)) materialCopies.set(material, material.clone());
+      return materialCopies.get(material);
+    };
+    clone.traverse((object) => {
+      if (object.geometry) object.geometry = object.geometry.clone();
+      if (Array.isArray(object.material)) object.material = object.material.map(copyMaterial);
+      else if (object.material) object.material = copyMaterial(object.material);
+    });
+    return clone;
+  }
+
+  // Once the active floor is on screen, load the other floors' models one by one while the
+  // browser is idle, so switching floors only has to build the scene.
+  _scheduleFloorModelPreload(activeModelUrl) {
+    if (this._config.preload_floor_models === false || this._floorModelPreloadStarted) return;
+    const urls = [...new Set(this._floors.map((floor) => floor.model).filter(Boolean))]
+      .filter((url) => url !== activeModelUrl && !MODEL_TEMPLATE_CACHE.has(url));
+    if (!urls.length) return;
+    this._floorModelPreloadStarted = true;
+    const whenIdle = (callback) =>
+      window.requestIdleCallback ? window.requestIdleCallback(callback, { timeout: 3000 }) : window.setTimeout(callback, 1500);
+    const preloadNext = async () => {
+      const url = urls.shift();
+      if (!url || !this.isConnected) {
+        this._floorModelPreloadStarted = false;
+        return;
+      }
+      try {
+        await this._loadModelTemplate(url, await this._loadThreeModules());
+      } catch (error) {
+        console.warn("home-assistant-3d-floorplan: floor model could not be preloaded", url, error);
+      }
+      whenIdle(preloadNext);
+    };
+    whenIdle(preloadNext);
   }
 
   /** Ask the animate loop to render one more frame (e.g. after a HA state update). */
@@ -14742,6 +14810,7 @@ class HomeAssistant3DFloorplanEditor extends HTMLElement {
       "performance_profile",
       "model_antialias",
       "model_pixel_ratio",
+      "preload_floor_models",
       "three_bundle_urls",
       "three_bundle_url",
       "three_url",
