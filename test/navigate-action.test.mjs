@@ -173,6 +173,43 @@ test("the same named view can be applied again", () => {
   reset();
 });
 
+test("hafp_view=home goes to the floor's Home view", () => {
+  const applied = [];
+  const card = makeCard({
+    _activeFloorId: "ground",
+    _modelViews: { ground: { kitchen: { position: [1, 2, 3], target: [0, 0, 0], zoom: 1 } } },
+    _modelDefaultViews: { ground: { position: [9, 9, 9], target: [0, 1, 0], zoom: 1 } },
+    _modelViewer: { camera: {}, controls: {} },
+    _animateModelCameraView: (view) => {
+      applied.push(view);
+      return true;
+    },
+  });
+  location._hash = "#hafp_view=Home";
+  assert.equal(card._applyRequestedModelView(), true);
+  assert.deepEqual(applied[0].position, [9, 9, 9]);
+  assert.equal(card._activeModelView, "default");
+  reset();
+});
+
+test("a view named home wins over the Home view", () => {
+  const applied = [];
+  const card = makeCard({
+    _activeFloorId: "ground",
+    _modelViews: { ground: { home: { position: [1, 2, 3], target: [0, 0, 0], zoom: 1 } } },
+    _modelDefaultViews: { ground: { position: [9, 9, 9], target: [0, 1, 0], zoom: 1 } },
+    _modelViewer: { camera: {}, controls: {} },
+    _animateModelCameraView: (view) => {
+      applied.push(view);
+      return true;
+    },
+  });
+  location._hash = "#hafp_view=home";
+  card._applyRequestedModelView();
+  assert.deepEqual(applied[0].position, [1, 2, 3]);
+  reset();
+});
+
 test("hafp_floor selects a floor from the URL", () => {
   const card = makeCard();
   location._search = "?hafp_floor=first&hafp_view=living_room";

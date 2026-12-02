@@ -105,3 +105,18 @@ test("preloading can be turned off", async () => {
   await drainIdle();
   assert.deepEqual(parsed, []);
 });
+
+test("without a Home view, hafp_view=home fits the whole model", () => {
+  const card = Object.create(Card.prototype);
+  card._config = { vertical_axis: "y" };
+  card._activeFloorId = "ground";
+  card._modelDefaultViews = {};
+  card._modelViewer = {
+    THREE,
+    camera: new THREE.PerspectiveCamera(45, 1, 0.01, 1000),
+    modelBounds: new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2, 2)),
+  };
+  const view = card._homeModelCameraView();
+  assert.deepEqual(view.target, [0, 1, 0]);
+  assert.ok(view.position[1] > 1, "camera looks down on the model");
+});

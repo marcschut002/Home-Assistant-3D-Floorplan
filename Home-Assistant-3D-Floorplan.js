@@ -3910,9 +3910,13 @@ class HomeAssistant3DFloorplan extends HTMLElement {
     }
     // View names compare without case, so #hafp_view=carport finds the view "Carport".
     const views = this._modelViews?.[this._activeFloorId || "default"] || {};
-    const name = Object.keys(views).find((key) => key.toLowerCase() === requested.toLowerCase()) || requested;
-    const view = views[name];
-    if (!view || !this._modelViewer?.camera || !this._modelViewer?.controls) return false;
+    const match = Object.keys(views).find((key) => key.toLowerCase() === requested.toLowerCase());
+    // #hafp_view=home (or default) is the floor's Home view, unless a view has that name.
+    const isHome = !match && ["home", "default"].includes(requested.toLowerCase());
+    const name = isHome ? "default" : match || requested;
+    if (!this._modelViewer?.camera || !this._modelViewer?.controls) return false;
+    const view = isHome ? this._homeModelCameraView() : views[name];
+    if (!view) return false;
     this._pendingRequestedView = false;
     this._activeRequestedModelView = name;
     this._setActiveModelView(name);
@@ -10401,8 +10405,24 @@ class HomeAssistant3DFloorplan extends HTMLElement {
     }
   }
 
+  // The floor's Home view, or without one the view that fits the whole model (where the
+  // card starts).
+  _homeModelCameraView() {
+    const home = this._modelDefaultViews?.[this._activeFloorId || "default"];
+    if (home) return home;
+    const viewer = this._modelViewer;
+    if (!viewer?.THREE || !viewer?.camera || !viewer?.modelBounds) return null;
+    const camera = viewer.camera.clone();
+    const controls = { target: new viewer.THREE.Vector3(), update() {} };
+    this._fitCameraToBox(viewer.THREE, camera, controls, viewer.modelBounds);
+    return { position: camera.position.toArray(), target: controls.target.toArray(), zoom: 1 };
+  }
+
   _fitCameraToObject(THREE, camera, controls, object) {
-    const box = new THREE.Box3().setFromObject(object);
+    this._fitCameraToBox(THREE, camera, controls, new THREE.Box3().setFromObject(object));
+  }
+
+  _fitCameraToBox(THREE, camera, controls, box) {
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z) || 1;

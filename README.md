@@ -458,6 +458,15 @@ tap_action:
   navigation_path: "#hafp_floor=first&hafp_view=living_room"
 ```
 
+Use `hafp_view=home` for the floor's Home view (without one, the view that fits the
+whole model). A view you named `home` takes precedence.
+
+```yaml
+tap_action:
+  action: navigate
+  navigation_path: "#hafp_floor=first&hafp_view=home"
+```
+
 `hafp_floor` must match the floor `id`, not its display name. A link is applied
 once: choosing another floor or view afterwards (navigation card, view icons) is not
 undone while the link stays in the address bar. Switching floors always starts in
